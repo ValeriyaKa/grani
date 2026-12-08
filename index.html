@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>грани — картинка в 3D</title>
-<meta name="claude:search" content="Веб-тул «грани»: загружаешь картинку или снимаешь фото на камеру (планета, животное, предмет на ровном фоне), он превращается в граненый low-poly 3D-объект, который можно крутить, менять материал, свет и прозрачность, накладывать текстуру из фото, оживлять пресетами анимации и сохранять в PNG, JPG или WEBP. Похож на бумажные low-poly фигуры и упрощённый Blender.">
+<meta name="claude:search" content="Веб-тул «грани»: загружаешь картинку или вставляешь картинку из буфера (планета, животное, предмет на ровном фоне), он превращается в граненый low-poly 3D-объект, который можно крутить, менять материал (граненый или гладкий), свет и прозрачность, накладывать текстуру из фото, открывать готовые 3D-модели (GLB, OBJ, STL), оживлять пресетами анимации и сохранять в PNG, JPG или WEBP. Похож на бумажные low-poly фигуры и упрощённый Blender.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&display=swap">
 <style>
@@ -28,10 +28,9 @@ select{width:100%;margin-top:4px;padding:8px;border:1px solid var(--ln);backgrou
 #msg{position:absolute;left:12px;bottom:12px;right:12px;font-size:12px;color:var(--mu);pointer-events:none}
 #col{display:none;margin-top:8px;width:100%;height:36px;border:0;padding:0;background:none}
 @media (max-width:720px){body{grid-template-columns:1fr;grid-template-rows:46% 54%}#stage{order:-1}#panel{border-right:0;border-top:1px solid var(--ln)}}
-#cam{position:absolute;inset:0;background:#000;display:none;flex-direction:column;z-index:5}
-#cam video{flex:1;min-height:0;width:100%;object-fit:contain}
-#cam .row{margin:0;padding:12px;background:#000}
-#cam .btn{color:#fff;border-color:#fff}
+#crop{position:absolute;inset:0;z-index:6;display:none;flex-direction:column;background:var(--stage)}
+#cwrap{flex:1;min-height:0;position:relative}#ccv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.cbar{display:flex;gap:8px;align-items:center;padding:10px;background:var(--pn);border-top:1px solid var(--ln)}.cbar .btn{flex:none;padding:8px 14px}.cbar .chk{margin:0 auto 0 0}
 </style>
 </head>
 <body>
@@ -40,14 +39,16 @@ select{width:100%;margin-top:4px;padding:8px;border:1px solid var(--ln);backgrou
 <p class="sub">плоская картинка → граненый 3D-объект</p>
 <div class="row" style="margin-top:0">
 <label class="btn p" for="f">файл</label><input id="f" type="file" accept="image/*" hidden>
-<button class="btn p" id="camb">камера</button><input id="fc" type="file" accept="image/*" capture="environment" hidden><button class="btn" id="demo">пример</button>
+<button class="btn p" id="pastb">вставить</button><button class="btn" id="demo">пример</button></div>
+<div class="row" style="margin-top:8px"><label class="btn" for="mf">3D-модель: .glb .obj .stl</label><input id="mf" type="file" accept=".glb,.gltf,.obj,.stl" hidden>
 </div>
 <label class="r" id="tw" style="display:none">порог фона (для фото)<input id="t" type="range" min="10" max="200" value="60"></label>
 <label class="r">треугольники<input id="n" type="range" min="10" max="60" value="26"></label>
 <label class="r">объём<input id="v" type="range" min="0" max="150" value="100"></label>
 <label class="r">рваность<input id="j" type="range" min="0" max="100" value="30"></label>
 <label class="r">угол света<input id="l" type="range" min="0" max="360" value="40"></label>
-<label class="r">материал<select id="m"><option value="paper">бумага</option><option value="plastic">пластик</option><option value="metal">металл</option></select></label>
+<label class="r">поверхность<select id="sh"><option value="flat">граненая</option><option value="smooth">гладкая</option></select></label>
+<label class="r">материал<select id="m"><option value="paper">бумага</option><option value="plastic">пластик</option><option value="metal">металл</option><option value="orig">как в модели</option></select></label>
 <label class="r">цвет<select id="c"><option value="img">из картинки</option><option value="one">один цвет</option></select></label>
 <input id="col" type="color" value="#c9bfb2">
 <div class="row"><label class="btn" for="tf">текстура из фото</label><input id="tf" type="file" accept="image/*" hidden><button class="btn" id="tx">убрать</button></div>
@@ -59,7 +60,7 @@ select{width:100%;margin-top:4px;padding:8px;border:1px solid var(--ln);backgrou
 <div class="row"><button class="btn" id="re">новая сетка</button></div>
 <div class="row"><select id="fmt" style="margin:0;flex:.8"><option value="png">PNG (прозрачный)</option><option value="jpg">JPG</option><option value="webp">WEBP</option></select><button class="btn p" id="save">сохранить</button></div>
 </div>
-<div id="stage"><div id="msg"></div><div id="cam"><video id="vid" playsinline autoplay muted></video><div class="row"><button class="btn" id="shot">снять</button><button class="btn" id="x">отмена</button></div></div></div>
+<div id="stage"><div id="msg"></div><div id="crop"><div id="cwrap"><canvas id="ccv"></canvas></div><div class="cbar"><label class="chk"><input type="checkbox" id="sq" checked> квадрат</label><button class="btn" id="cfull">всё фото</button><button class="btn" id="ccancel">отмена</button><button class="btn p" id="cok">применить</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
@@ -90,8 +91,30 @@ function chamfer(m,w,h,val){const D=new Float32Array(w*h),O=val?0:1e9;for(let p=
  for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){const p=y*w+x;if(m[p]===val)D[p]=Math.min(D[p],g(x+1,y)+1,g(x,y+1)+1,g(x+1,y+1)+1.41,g(x-1,y+1)+1.41)}
  return D}
 function box(A,w,h,n){const T=new Float32Array(A.length);while(n--){for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,c=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<w&&yy<h){s+=A[yy*w+xx];c++}}T[y*w+x]=s/c}A.set(T)}}
-let lastImg=null;
-function load(img){lastImg=img;
+let lastImg=null,imgTex=null,userTex=null,model=null;
+const matM=new THREE.MeshStandardMaterial({flatShading:true,side:THREE.DoubleSide}),LIBS3='https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/',got3={};
+function need3(n,ok){return got3[n]||(got3[n]=new Promise(r=>{if(ok()){r(true);return}const e=document.createElement('script');e.src=LIBS3+n;e.onload=()=>r(true);e.onerror=()=>r(false);document.head.appendChild(e)}))}
+async function importModel(f){
+ if(!f)return;const ext=f.name.split('.').pop().toLowerCase();say('загружаю модель…');
+ try{let obj;
+  if(ext==='glb'||ext==='gltf'){await need3('GLTFLoader.js',()=>THREE.GLTFLoader);const b=await f.arrayBuffer();obj=await new Promise((ok,no)=>new THREE.GLTFLoader().parse(ext==='gltf'?new TextDecoder().decode(b):b,'',g=>ok(g.scene),no))}
+  else if(ext==='obj'){await need3('OBJLoader.js',()=>THREE.OBJLoader);obj=new THREE.OBJLoader().parse(await f.text())}
+  else if(ext==='stl'){await need3('STLLoader.js',()=>THREE.STLLoader);obj=new THREE.Mesh(new THREE.STLLoader().parse(await f.arrayBuffer()),new THREE.MeshStandardMaterial())}
+  else{say('поддерживаю .glb, .gltf, .obj, .stl');return}
+  setModel(obj)}
+ catch(e){say('не удалось прочитать модель: лучше .glb без сжатия Draco; у .gltf не должно быть внешних файлов')}}
+function setModel(obj){
+ if(model)pivot.remove(model);
+ model=new THREE.Group();model.add(obj);
+ const bb=new THREE.Box3().setFromObject(obj),c=bb.getCenter(new THREE.Vector3()),z=bb.getSize(new THREE.Vector3()),k=2/(Math.max(z.x,z.y,z.z)||1);
+ obj.position.sub(c);model.scale.setScalar(k);
+ const ms=[];let tris=0;model.traverse(o=>{if(o.isMesh){ms.push(o);o.userData.orig=o.material;tris+=(o.geometry.index?o.geometry.index.count:o.geometry.attributes.position.count)/3}});
+ if(tris<60000)for(const o of ms){const l=new THREE.LineSegments(new THREE.WireframeGeometry(o.geometry),wire.material);l.userData.edge=1;o.add(l)}
+ pivot.add(model);$('m').value='orig';apply();say('модель: '+Math.round(tris)+' граней · крути мышью')}
+function route(f){if(f&&/\.(glb|gltf|obj|stl)$/i.test(f.name))importModel(f);else file(f)}
+$('mf').onchange=e=>{importModel(e.target.files[0]);e.target.value=''};
+function mkTex(i){const t=new THREE.Texture(i);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=4;t.needsUpdate=true;return t}
+function load(img){if(img!==lastImg||!imgTex){if(imgTex)imgTex.dispose();imgTex=mkTex(img)}lastImg=img;if(model){pivot.remove(model);model=null;mesh.visible=true}
  const k=Math.min(1,200/Math.max(img.width,img.height)),w=Math.max(8,Math.round(img.width*k)),h=Math.max(8,Math.round(img.height*k));
  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);
  const d=x.getImageData(0,0,w,h).data;let opaque=true;
@@ -122,7 +145,7 @@ function load(img){lastImg=img;
 }
 function build(){
  if(!src)return;
- const {w,h,d}=src,N=+$('n').value,vol=$('v').value/100,jit=$('j').value/100,R=rnd(seed);
+ const {w,h,d}=src,N=+$('n').value,vol=$('v').value/100,sm=$('sh').value==='smooth',jit=$('j').value/100*(sm?.3:1),R=rnd(seed);
  const cs=Math.max(w,h)/N,nx=Math.ceil(w/cs),ny=Math.ceil(h/cs),X=[],Y=[];
  for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
   X.push(Math.min(w-1,Math.max(0,i*cs+(R()-.5)*cs*jit*.9)));Y.push(Math.min(h-1,Math.max(0,j*cs+(R()-.5)*cs*jit*.9)))}
@@ -140,31 +163,40 @@ function build(){
    if(L>1e-3){const d1=Rr*(1-Math.cos(Math.PI/2*d0/Rr)),m=(d0-d1)/L;X[v]=Math.min(w-1,Math.max(0,x-gx*m));Y[v]=Math.min(h-1,Math.max(0,y-gy*m))}}}
  const s=2/Math.max(w,h),Z=new Float32Array(W*(ny+1));
  for(let v=0;v<Z.length;v++)if(cnt[v]>=4){const k=px(X[v],Y[v]),dd=Math.min(Math.max(sA(X[v],Y[v]),0),rad[k]),rr=Math.max(rad[k],dd,1);Z[v]=Math.sqrt(Math.max(0,dd*(2*rr-dd)))*vol*s}
- const pos=[],col=[],cc=new THREE.Color(),uv=[],P=(v,z)=>{pos.push((X[v]-w/2)*s,-(Y[v]-h/2)*s,z*Z[v]);uv.push(X[v]/w,1-Y[v]/h)};
- const tri=(a,b,c)=>{
-  const q=px((X[a]+X[b]+X[c])/3,(Y[a]+Y[b]+Y[c])/3)*4;cc.setRGB(d[q]/255,d[q+1]/255,d[q+2]/255).convertSRGBToLinear();
-  P(a,1);P(c,1);P(b,1);P(a,-1);P(b,-1);P(c,-1);for(let k=0;k<6;k++)col.push(cc.r,cc.g,cc.b)};
+ const pos=[],col=[],cc=new THREE.Color(),uv=[],key=[],NV=Z.length,P=(v,z)=>{pos.push((X[v]-w/2)*s,-(Y[v]-h/2)*s,z*Z[v]);uv.push(X[v]/w,1-Y[v]/h)};
+ const tri=(a,b,c)=>{const ids=[a,c,b,a,b,c],zs=[1,1,1,-1,-1,-1];
+  for(let k=0;k<6;k++){const v=ids[k];P(v,zs[k]);key.push(cnt[v]<4||zs[k]>0?v:v+NV);
+   const cx=sm?X[v]:(X[a]+X[b]+X[c])/3,cy=sm?Y[v]:(Y[a]+Y[b]+Y[c])/3,q=px(cx,cy)*4;cc.setRGB(d[q]/255,d[q+1]/255,d[q+2]/255).convertSRGBToLinear();col.push(cc.r,cc.g,cc.b)}};
  for(const [a,b,c,e,k] of inc){if(k%2){tri(a,b,c);tri(a,c,e)}else{tri(a,b,e);tri(b,c,e)}}
  const geo=new THREE.BufferGeometry();
- geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));if(sm){const acc=new Float32Array(NV*6),nr=new Float32Array(pos.length);
+ for(let i=0;i<pos.length;i+=9){const ux=pos[i+3]-pos[i],uy=pos[i+4]-pos[i+1],uz=pos[i+5]-pos[i+2],vx=pos[i+6]-pos[i],vy=pos[i+7]-pos[i+1],vz=pos[i+8]-pos[i+2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+  for(let k=0;k<3;k++){const o=key[i/3+k]*3;acc[o]+=nx;acc[o+1]+=ny;acc[o+2]+=nz}}
+ for(let j=0;j<pos.length/3;j++){const o=key[j]*3,l=Math.hypot(acc[o],acc[o+1],acc[o+2])||1;nr[j*3]=acc[o]/l;nr[j*3+1]=acc[o+1]/l;nr[j*3+2]=acc[o+2]/l}
+ geo.setAttribute('normal',new THREE.Float32BufferAttribute(nr,3))}else geo.computeVertexNormals();
  mesh.geometry.dispose();mesh.geometry=geo;meshB.geometry=geo;wire.geometry.dispose();wire.geometry=new THREE.WireframeGeometry(geo);
- say('граней: '+pos.length/9+' · крути мышью или пальцем');
+ apply();say('граней: '+pos.length/9+' · крути мышью или пальцем');
 }
 function apply(){
- const m=$('m').value;mat.metalness={paper:0,plastic:0,metal:1}[m];mat.roughness={paper:1,plastic:.22,metal:.28}[m];mat.envMapIntensity={paper:.3,plastic:1,metal:1.2}[m];
- const one=$('c').value==='one',tex=!!mat.map;$('col').style.display=one?'block':'none';mat.vertexColors=!one&&!tex;mat.color.set(one?$('col').value:0xffffff);
- if(tex){const r=$('ts').value/100;mat.map.repeat.set(r,r)}
+ const m=$('m').value==='orig'?'paper':$('m').value;mat.metalness={paper:0,plastic:0,metal:1}[m];mat.roughness={paper:1,plastic:.22,metal:.28}[m];mat.envMapIntensity={paper:.3,plastic:1,metal:1.2}[m];
+ const sm=$('sh').value==='smooth',one=$('c').value==='one',want=userTex||(sm&&!one?imgTex:null),tex=!!want;mat.flatShading=!sm;mat.map=want;
+ $('col').style.display=one?'block':'none';mat.vertexColors=!one&&!tex;mat.color.set(one?$('col').value:0xffffff);
+ if(userTex){const r=$('ts').value/100;userTex.repeat.set(r,r)}
  const op=1-$('o').value/100,tr=op<1;mat.opacity=op;mat.transparent=tr;mat.depthWrite=!tr;mat.side=tr?THREE.FrontSide:THREE.DoubleSide;
  matB.copy(mat);matB.side=THREE.BackSide;meshB.visible=tr;mesh.renderOrder=1;mat.needsUpdate=true;matB.needsUpdate=true;
- wire.visible=$('w').checked;
+ wire.visible=$('w').checked&&!sm;
  const a=$('l').value*Math.PI/180;dir.position.set(Math.cos(a)*4,3,Math.sin(a)*4+1);
+ if(model){const ov=$('m').value!=='orig',ms=[];model.traverse(o=>{if(o.isMesh)ms.push(o);else if(o.userData.edge)o.visible=$('w').checked&&!sm});
+  matM.copy(mat);matM.vertexColors=false;matM.map=userTex;matM.side=THREE.DoubleSide;matM.needsUpdate=true;
+  for(const o of ms){if(ov)o.material=matM;else{o.material=o.userData.orig;for(const x of [].concat(o.material)){if(x.userData.o0===undefined){x.userData.o0=x.opacity;x.userData.t0=x.transparent}x.opacity=x.userData.o0*op;x.transparent=x.userData.t0||op<1;if(x.isMeshStandardMaterial&&!x.envMap)x.envMap=mat.envMap;x.needsUpdate=true}}}
+  mesh.visible=false;meshB.visible=false;wire.visible=false}else mesh.visible=true;
 }
 let q=0;$('panel').addEventListener('input',e=>{
- if(['n','v','j'].includes(e.target.id)){cancelAnimationFrame(q);q=requestAnimationFrame(build)}else apply()});
+ if(['n','v','j','sh'].includes(e.target.id)){if(e.target.id==='sh'&&$('sh').value==='smooth')$('n').value=Math.max(+$('n').value,44);cancelAnimationFrame(q);q=requestAnimationFrame(build)}else apply()});
 $('re').onclick=()=>{seed++;build()};
 function file(f){if(!f)return;const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{load(i);URL.revokeObjectURL(u)};i.src=u}
 $('f').onchange=e=>file(e.target.files[0]);
-stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();file(e.dataTransfer.files[0])};
+stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();route(e.dataTransfer.files[0])};
 function demo(){
  const c=document.createElement('canvas');c.width=c.height=400;const g=c.getContext('2d');
  const gr=g.createRadialGradient(150,150,20,190,210,160);gr.addColorStop(0,'#ffcf8a');gr.addColorStop(1,'#a8431f');
@@ -173,19 +205,38 @@ function demo(){
  g.fillStyle='#7a2c12';g.beginPath();g.arc(150,250,30,0,7);g.fill();g.restore();
  g.fillStyle='#6c9bff';g.beginPath();g.arc(335,70,42,0,7);g.fill();load(c)}
 $('demo').onclick=demo;
-function tex(f){if(!f)return;const u=URL.createObjectURL(f),i=new Image();
- i.onload=()=>{if(mat.map)mat.map.dispose();const t=new THREE.Texture(i);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=4;t.needsUpdate=true;mat.map=t;apply();URL.revokeObjectURL(u);say('текстура наложена')};i.src=u}
-$('tf').onchange=e=>tex(e.target.files[0]);
-$('tx').onclick=()=>{if(mat.map){mat.map.dispose();mat.map=null}apply()};
-let stream=null,q2=0;
-function camClose(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('cam').style.display='none'}
-$('camb').onclick=async()=>{
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('fc').click();return}
- try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});$('vid').srcObject=stream;$('cam').style.display='flex'}
- catch(e){say('камера в этом окне заблокирована: открываю системную съёмку или выбор фото');$('fc').click()}};
-$('x').onclick=camClose;
-$('shot').onclick=()=>{const v=$('vid');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);camClose();load(c);say('фон не вырезался? подвигай «порог фона»')};
-$('fc').onchange=e=>file(e.target.files[0]);
+function tex(f){if(!f)return;const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{openCrop(i);URL.revokeObjectURL(u)};i.src=u}
+function setTex(i){if(userTex)userTex.dispose();userTex=mkTex(i);apply();say('текстура наложена')}
+$('tf').onchange=e=>{tex(e.target.files[0]);e.target.value=''};
+$('tx').onclick=()=>{if(userTex){userTex.dispose();userTex=null}apply()};
+let q2=0;
+const cr={img:null,sc:1,ox:0,oy:0,r:null,st:null},ccv=$('ccv'),cg=ccv.getContext('2d');
+function openCrop(i){cr.img=i;cr.r=null;$('crop').style.display='flex';cfit();say('выдели кусок фото для текстуры · Ctrl+V вставит другое фото')}
+function cfit(){const b=ccv.getBoundingClientRect(),i=cr.img;ccv.width=Math.round(b.width);ccv.height=Math.round(b.height);
+ cr.sc=Math.min(ccv.width/i.width,ccv.height/i.height);cr.ox=(ccv.width-i.width*cr.sc)/2;cr.oy=(ccv.height-i.height*cr.sc)/2;
+ if(!cr.r){const m=Math.min(i.width,i.height)*cr.sc*.8;cr.r={x:(ccv.width-m)/2,y:(ccv.height-m)/2,w:m,h:m}}cdraw()}
+function cdraw(){const {img,sc,ox,oy,r}=cr,W=ccv.width,H=ccv.height;cg.clearRect(0,0,W,H);cg.drawImage(img,ox,oy,img.width*sc,img.height*sc);
+ cg.fillStyle='rgba(0,0,0,.55)';cg.beginPath();cg.rect(0,0,W,H);cg.rect(r.x,r.y,r.w,r.h);cg.fill('evenodd');
+ cg.strokeStyle='#4C83F7';cg.lineWidth=2;cg.setLineDash([6,4]);cg.strokeRect(r.x,r.y,r.w,r.h);cg.setLineDash([])}
+ccv.onpointerdown=e=>{if(!cr.img)return;const x=e.offsetX,y=e.offsetY,r=cr.r;ccv.setPointerCapture(e.pointerId);
+ cr.st=(x>r.x&&x<r.x+r.w&&y>r.y&&y<r.y+r.h)?{mv:1,dx:x-r.x,dy:y-r.y}:{x,y}};
+ccv.onpointermove=e=>{const st=cr.st;if(!st)return;const x=e.offsetX,y=e.offsetY,r=cr.r;
+ if(st.mv){r.x=x-st.dx;r.y=y-st.dy}
+ else{let w=x-st.x,h=y-st.y;if($('sq').checked){const m=Math.max(Math.abs(w),Math.abs(h));w=(w<0?-1:1)*m;h=(h<0?-1:1)*m}
+  r.x=Math.min(st.x,st.x+w);r.y=Math.min(st.y,st.y+h);r.w=Math.abs(w);r.h=Math.abs(h)}
+ cdraw()};
+ccv.onpointerup=()=>{cr.st=null};
+$('cfull').onclick=()=>{const i=cr.img;cr.r={x:cr.ox,y:cr.oy,w:i.width*cr.sc,h:i.height*cr.sc};cdraw()};
+$('ccancel').onclick=()=>{$('crop').style.display='none';cr.img=null};
+$('cok').onclick=()=>{const {img,sc,ox,oy,r}=cr,x=(r.x-ox)/sc,y=(r.y-oy)/sc,w=r.w/sc,h=r.h/sc,
+ x0=Math.max(0,x),y0=Math.max(0,y),x1=Math.min(img.width,x+w),y1=Math.min(img.height,y+h);
+ if(x1-x0<8||y1-y0<8){say('выдели кусок побольше');return}
+ const k=Math.min(1,1024/Math.max(x1-x0,y1-y0)),c=document.createElement('canvas');c.width=Math.round((x1-x0)*k);c.height=Math.round((y1-y0)*k);
+ c.getContext('2d').drawImage(img,x0,y0,x1-x0,y1-y0,0,0,c.width,c.height);setTex(c);$('crop').style.display='none';cr.img=null};
+addEventListener('resize',()=>{if(cr.img){cr.r=null;cfit()}});
+function got(f){if(cr.img)tex(f);else file(f)}
+addEventListener('paste',e=>{const it=[...((e.clipboardData&&e.clipboardData.items)||[])].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();got(it.getAsFile())}});
+$('pastb').onclick=async()=>{try{for(const c of await navigator.clipboard.read()){const t=c.types.find(t=>t.startsWith('image/'));if(t){got(await c.getType(t));return}}say('в буфере нет картинки')}catch(e){say('нажми Ctrl+V (⌘V), чтобы вставить из буфера')}};
 $('t').oninput=()=>{cancelAnimationFrame(q2);q2=requestAnimationFrame(()=>lastImg&&load(lastImg))};
 $('save').onclick=()=>{
  renderer.render(scene,cam);const f=$('fmt').value,cv=renderer.domElement;let url;
