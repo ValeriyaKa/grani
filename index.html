@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>грани — картинка в 3D</title>
+<meta name="claude:search" content="Веб-тул «грани»: загружаешь картинку или снимаешь фото на камеру (планета, животное, предмет на ровном фоне), он превращается в граненый low-poly 3D-объект, который можно крутить, менять материал, свет и прозрачность, накладывать текстуру из фото, оживлять пресетами анимации и сохранять в PNG, JPG или WEBP. Похож на бумажные low-poly фигуры и упрощённый Blender.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&display=swap">
+<style>
+:root{--bg:#fff;--fg:#5A3A1B;--ac:#4C83F7;--mu:#9D9287;--pn:#f6f3ef;--ln:#e4ded6;--stage:#efece7;--on:#fff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b140d;--fg:#f1e8dc;--ac:#6c9bff;--mu:#a89c8d;--pn:#241b12;--ln:#3a2d20;--stage:#120d08;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1b140d;--fg:#f1e8dc;--ac:#6c9bff;--mu:#a89c8d;--pn:#241b12;--ln:#3a2d20;--stage:#120d08;color-scheme:dark}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.4 Arial,Helvetica,sans-serif;display:grid;grid-template-columns:300px 1fr;overflow:hidden}
+#panel{overflow:auto;padding:18px;background:var(--pn);border-right:1px solid var(--ln);min-height:0}
+#stage{position:relative;background:var(--stage);min-height:0;overflow:hidden}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+h1{font:800 26px/1 Unbounded,Arial Black,Arial,sans-serif;margin:0 0 4px;text-transform:lowercase}
+.sub{color:var(--mu);margin:0 0 16px;font-size:13px}
+label.r{display:block;margin:12px 0 0;font-size:13px}
+input[type=range]{width:100%;accent-color:var(--ac);margin:4px 0 0}
+select{width:100%;margin-top:4px;padding:8px;border:1px solid var(--ln);background:var(--bg);color:var(--fg);border-radius:8px;font:inherit}
+.row{display:flex;gap:8px;margin-top:14px}
+.btn{flex:1;text-align:center;padding:10px 8px;border:1.5px solid var(--fg);border-radius:999px;background:none;color:var(--fg);font:inherit;cursor:pointer}
+.btn.p{background:var(--ac);border-color:var(--ac);color:#fff}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px;font-size:13px}
+#msg{position:absolute;left:12px;bottom:12px;right:12px;font-size:12px;color:var(--mu);pointer-events:none}
+#col{display:none;margin-top:8px;width:100%;height:36px;border:0;padding:0;background:none}
+@media (max-width:720px){body{grid-template-columns:1fr;grid-template-rows:46% 54%}#stage{order:-1}#panel{border-right:0;border-top:1px solid var(--ln)}}
+#cam{position:absolute;inset:0;background:#000;display:none;flex-direction:column;z-index:5}
+#cam video{flex:1;min-height:0;width:100%;object-fit:contain}
+#cam .row{margin:0;padding:12px;background:#000}
+#cam .btn{color:#fff;border-color:#fff}
+</style>
+</head>
+<body>
+<div id="panel">
+<h1>грани</h1>
+<p class="sub">плоская картинка → граненый 3D-объект</p>
+<div class="row" style="margin-top:0">
+<label class="btn p" for="f">файл</label><input id="f" type="file" accept="image/*" hidden>
+<button class="btn p" id="camb">камера</button><input id="fc" type="file" accept="image/*" capture="environment" hidden><button class="btn" id="demo">пример</button>
+</div>
+<label class="r" id="tw" style="display:none">порог фона (для фото)<input id="t" type="range" min="10" max="200" value="60"></label>
+<label class="r">треугольники<input id="n" type="range" min="10" max="60" value="26"></label>
+<label class="r">объём<input id="v" type="range" min="0" max="150" value="100"></label>
+<label class="r">рваность<input id="j" type="range" min="0" max="100" value="30"></label>
+<label class="r">угол света<input id="l" type="range" min="0" max="360" value="40"></label>
+<label class="r">материал<select id="m"><option value="paper">бумага</option><option value="plastic">пластик</option><option value="metal">металл</option></select></label>
+<label class="r">цвет<select id="c"><option value="img">из картинки</option><option value="one">один цвет</option></select></label>
+<input id="col" type="color" value="#c9bfb2">
+<div class="row"><label class="btn" for="tf">текстура из фото</label><input id="tf" type="file" accept="image/*" hidden><button class="btn" id="tx">убрать</button></div>
+<label class="r">повтор текстуры<input id="ts" type="range" min="20" max="600" value="100"></label>
+<label class="r">прозрачность<input id="o" type="range" min="0" max="90" value="0"></label>
+<label class="r">анимация<select id="a"><option value="none">нет</option><option value="breathe">дыхание</option><option value="sway">покачивание</option><option value="bounce">прыжок</option><option value="spin">вращение</option></select></label>
+<label class="r">скорость<input id="s" type="range" min="0" max="100" value="40"></label>
+<label class="chk"><input id="w" type="checkbox" checked> линии граней</label>
+<div class="row"><button class="btn" id="re">новая сетка</button></div>
+<div class="row"><select id="fmt" style="margin:0;flex:.8"><option value="png">PNG (прозрачный)</option><option value="jpg">JPG</option><option value="webp">WEBP</option></select><button class="btn p" id="save">сохранить</button></div>
+</div>
+<div id="stage"><div id="msg"></div><div id="cam"><video id="vid" playsinline autoplay muted></video><div class="row"><button class="btn" id="shot">снять</button><button class="btn" id="x">отмена</button></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const $=id=>document.getElementById(id), stage=$('stage');
+const say=t=>{$('msg').textContent=t};
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputEncoding=THREE.sRGBEncoding;
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(35,1,.1,50);cam.position.set(0,.3,5.4);
+const ctl=new THREE.OrbitControls(cam,renderer.domElement);ctl.enableDamping=true;ctl.enablePan=false;ctl.minDistance=2.5;ctl.maxDistance=9;
+scene.add(new THREE.AmbientLight(0xffffff,.45));
+const dir=new THREE.DirectionalLight(0xffffff,1.2);scene.add(dir);
+const mat=new THREE.MeshStandardMaterial({flatShading:true,vertexColors:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
+(function(){const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,128);
+gr.addColorStop(0,'#fff');gr.addColorStop(.45,'#9aa3b5');gr.addColorStop(.5,'#26262c');gr.addColorStop(1,'#d8cfc4');g.fillStyle=gr;g.fillRect(0,0,256,128);
+g.fillStyle='#fff';g.fillRect(30,25,44,40);g.fillRect(150,15,70,22);
+const t=new THREE.CanvasTexture(c);t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;
+mat.envMap=new THREE.PMREMGenerator(renderer).fromEquirectangular(t).texture})();
+const pivot=new THREE.Group(), mesh=new THREE.Mesh(new THREE.BufferGeometry(),mat);
+const wire=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.3}));
+const matB=new THREE.MeshStandardMaterial({flatShading:true,side:THREE.BackSide}),meshB=new THREE.Mesh(mesh.geometry,matB);meshB.visible=false;
+pivot.add(meshB,mesh,wire);scene.add(pivot);
+let src=null,mask,dist,sd,rad,dmax=1,seed=7;
+function rnd(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function chamfer(m,w,h,val){const D=new Float32Array(w*h),O=val?0:1e9;for(let p=0;p<w*h;p++)D[p]=m[p]===val?1e9:0;
+ const g=(x,y)=>x<0||y<0||x>=w||y>=h?O:D[y*w+x];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x;if(m[p]===val)D[p]=Math.min(D[p],g(x-1,y)+1,g(x,y-1)+1,g(x-1,y-1)+1.41,g(x+1,y-1)+1.41)}
+ for(let y=h-1;y>=0;y--)for(let x=w-1;x>=0;x--){const p=y*w+x;if(m[p]===val)D[p]=Math.min(D[p],g(x+1,y)+1,g(x,y+1)+1,g(x+1,y+1)+1.41,g(x-1,y+1)+1.41)}
+ return D}
+function box(A,w,h,n){const T=new Float32Array(A.length);while(n--){for(let y=0;y<h;y++)for(let x=0;x<w;x++){let s=0,c=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx>=0&&yy>=0&&xx<w&&yy<h){s+=A[yy*w+xx];c++}}T[y*w+x]=s/c}A.set(T)}}
+let lastImg=null;
+function load(img){lastImg=img;
+ const k=Math.min(1,200/Math.max(img.width,img.height)),w=Math.max(8,Math.round(img.width*k)),h=Math.max(8,Math.round(img.height*k));
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);
+ const d=x.getImageData(0,0,w,h).data;let opaque=true;
+ for(let i=3;i<d.length;i+=4)if(d[i]<250){opaque=false;break}
+ mask=new Uint8Array(w*h);
+ const co=[0,w-1,(h-1)*w,h*w-1].map(i=>i*4),bg=[0,1,2].map(c=>co.reduce((s,i)=>s+d[i+c],0)/4),thr=+$('t').value;
+ $('tw').style.display=opaque?'block':'none';
+ for(let p=0;p<w*h;p++)mask[p]=opaque?(Math.abs(d[p*4]-bg[0])+Math.abs(d[p*4+1]-bg[1])+Math.abs(d[p*4+2]-bg[2])>thr?1:0):(d[p*4+3]>127?1:0);
+ if(opaque){const lab=new Int32Array(w*h);let best=0,bl=0,L=0;
+  for(let s0=0;s0<w*h;s0++)if(mask[s0]&&!lab[s0]){L++;let n=0;const st=[s0];lab[s0]=L;
+   while(st.length){const p=st.pop();n++;const x=p%w,y=(p/w)|0;
+    for(const nb of [x>0?p-1:-1,x<w-1?p+1:-1,y>0?p-w:-1,y<h-1?p+w:-1])if(nb>=0&&mask[nb]&&!lab[nb]){lab[nb]=L;st.push(nb)}}
+   if(n>best){best=n;bl=L}}
+  for(let p=0;p<w*h;p++)mask[p]=lab[p]===bl?1:0}
+ const din=chamfer(mask,w,h,1),dout=chamfer(mask,w,h,0);
+ sd=new Float32Array(w*h);for(let p=0;p<w*h;p++)sd[p]=din[p]-dout[p];box(sd,w,h,2);
+ rad=new Float32Array(w*h);
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){const p=y*w+x,v=din[p];if(v<2||rad[p]>=v)continue;
+  if(v<din[p-1]||v<din[p+1]||v<din[p-w]||v<din[p+w]||v<din[p-w-1]||v<din[p-w+1]||v<din[p+w-1]||v<din[p+w+1])continue;
+  const r=Math.ceil(v),r2=v*v;
+  for(let yy=Math.max(0,y-r);yy<=Math.min(h-1,y+r);yy++)for(let xx=Math.max(0,x-r);xx<=Math.min(w-1,x+r);xx++){const dx=xx-x,dy=yy-y;if(dx*dx+dy*dy<=r2){const k=yy*w+xx;if(rad[k]<v)rad[k]=v}}}
+ for(let p=0;p<w*h;p++)if(rad[p]<din[p])rad[p]=din[p];
+ box(rad,w,h,3);
+ dist=din;box(dist,w,h,4);dmax=1;for(let p=0;p<w*h;p++){if(!mask[p])dist[p]=0;dmax=Math.max(dmax,dist[p])}
+ src={w,h,d};
+ if(!mask.some(Boolean)){say('не нашёл силуэт: нужен PNG с прозрачным фоном');return}
+ build();
+}
+function build(){
+ if(!src)return;
+ const {w,h,d}=src,N=+$('n').value,vol=$('v').value/100,jit=$('j').value/100,R=rnd(seed);
+ const cs=Math.max(w,h)/N,nx=Math.ceil(w/cs),ny=Math.ceil(h/cs),X=[],Y=[];
+ for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+  X.push(Math.min(w-1,Math.max(0,i*cs+(R()-.5)*cs*jit*.9)));Y.push(Math.min(h-1,Math.max(0,j*cs+(R()-.5)*cs*jit*.9)))}
+ const px=(x,y)=>Math.min(h-1,Math.max(0,y|0))*w+Math.min(w-1,Math.max(0,x|0)),W=nx+1,inc=[],cnt=new Uint8Array(W*(ny+1));
+ for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+  const a=j*W+i,b=a+1,c=a+W+1,e=a+W,ok=mask[px((X[a]+X[b]+X[c]+X[e])/4,(Y[a]+Y[b]+Y[c]+Y[e])/4)];
+  if(ok){inc.push([a,b,c,e,i+j]);cnt[a]++;cnt[b]++;cnt[c]++;cnt[e]++}}
+ const sA=(x,y)=>{x=Math.min(w-1.001,Math.max(0,x));y=Math.min(h-1.001,Math.max(0,y));const i=x|0,j=y|0,fx=x-i,fy=y-j,k=j*w+i;return(sd[k]*(1-fx)+sd[k+1]*fx)*(1-fy)+(sd[k+w]*(1-fx)+sd[k+w+1]*fx)*fy};
+ for(let v=0;v<cnt.length;v++)if(cnt[v]&&cnt[v]<4){let x=X[v],y=Y[v];
+  for(let it=0;it<6;it++){const s0=sA(x,y);if(Math.abs(s0)<.25)break;const gx=(sA(x+1,y)-sA(x-1,y))/2,gy=(sA(x,y+1)-sA(x,y-1))/2,gg=gx*gx+gy*gy;if(gg<1e-4)break;
+   let dx=s0*gx/gg,dy=s0*gy/gg;const L=Math.hypot(dx,dy);if(L>cs){dx*=cs/L;dy*=cs/L}x-=dx;y-=dy}
+  X[v]=Math.min(w-1,Math.max(0,x));Y[v]=Math.min(h-1,Math.max(0,y))}
+ for(let v=0;v<cnt.length;v++)if(cnt[v]>=4){const x=X[v],y=Y[v],d0=sA(x,y),Rr=rad[px(x,y)];
+  if(d0>.5&&d0<Rr){const gx=(sA(x+1,y)-sA(x-1,y))/2,gy=(sA(x,y+1)-sA(x,y-1))/2,L=Math.hypot(gx,gy);
+   if(L>1e-3){const d1=Rr*(1-Math.cos(Math.PI/2*d0/Rr)),m=(d0-d1)/L;X[v]=Math.min(w-1,Math.max(0,x-gx*m));Y[v]=Math.min(h-1,Math.max(0,y-gy*m))}}}
+ const s=2/Math.max(w,h),Z=new Float32Array(W*(ny+1));
+ for(let v=0;v<Z.length;v++)if(cnt[v]>=4){const k=px(X[v],Y[v]),dd=Math.min(Math.max(sA(X[v],Y[v]),0),rad[k]),rr=Math.max(rad[k],dd,1);Z[v]=Math.sqrt(Math.max(0,dd*(2*rr-dd)))*vol*s}
+ const pos=[],col=[],cc=new THREE.Color(),uv=[],P=(v,z)=>{pos.push((X[v]-w/2)*s,-(Y[v]-h/2)*s,z*Z[v]);uv.push(X[v]/w,1-Y[v]/h)};
+ const tri=(a,b,c)=>{
+  const q=px((X[a]+X[b]+X[c])/3,(Y[a]+Y[b]+Y[c])/3)*4;cc.setRGB(d[q]/255,d[q+1]/255,d[q+2]/255).convertSRGBToLinear();
+  P(a,1);P(c,1);P(b,1);P(a,-1);P(b,-1);P(c,-1);for(let k=0;k<6;k++)col.push(cc.r,cc.g,cc.b)};
+ for(const [a,b,c,e,k] of inc){if(k%2){tri(a,b,c);tri(a,c,e)}else{tri(a,b,e);tri(b,c,e)}}
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(col,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));geo.computeVertexNormals();
+ mesh.geometry.dispose();mesh.geometry=geo;meshB.geometry=geo;wire.geometry.dispose();wire.geometry=new THREE.WireframeGeometry(geo);
+ say('граней: '+pos.length/9+' · крути мышью или пальцем');
+}
+function apply(){
+ const m=$('m').value;mat.metalness={paper:0,plastic:0,metal:1}[m];mat.roughness={paper:1,plastic:.22,metal:.28}[m];mat.envMapIntensity={paper:.3,plastic:1,metal:1.2}[m];
+ const one=$('c').value==='one',tex=!!mat.map;$('col').style.display=one?'block':'none';mat.vertexColors=!one&&!tex;mat.color.set(one?$('col').value:0xffffff);
+ if(tex){const r=$('ts').value/100;mat.map.repeat.set(r,r)}
+ const op=1-$('o').value/100,tr=op<1;mat.opacity=op;mat.transparent=tr;mat.depthWrite=!tr;mat.side=tr?THREE.FrontSide:THREE.DoubleSide;
+ matB.copy(mat);matB.side=THREE.BackSide;meshB.visible=tr;mesh.renderOrder=1;mat.needsUpdate=true;matB.needsUpdate=true;
+ wire.visible=$('w').checked;
+ const a=$('l').value*Math.PI/180;dir.position.set(Math.cos(a)*4,3,Math.sin(a)*4+1);
+}
+let q=0;$('panel').addEventListener('input',e=>{
+ if(['n','v','j'].includes(e.target.id)){cancelAnimationFrame(q);q=requestAnimationFrame(build)}else apply()});
+$('re').onclick=()=>{seed++;build()};
+function file(f){if(!f)return;const u=URL.createObjectURL(f),i=new Image();i.onload=()=>{load(i);URL.revokeObjectURL(u)};i.src=u}
+$('f').onchange=e=>file(e.target.files[0]);
+stage.ondragover=e=>e.preventDefault();stage.ondrop=e=>{e.preventDefault();file(e.dataTransfer.files[0])};
+function demo(){
+ const c=document.createElement('canvas');c.width=c.height=400;const g=c.getContext('2d');
+ const gr=g.createRadialGradient(150,150,20,190,210,160);gr.addColorStop(0,'#ffcf8a');gr.addColorStop(1,'#a8431f');
+ g.save();g.beginPath();g.arc(190,215,150,0,7);g.clip();g.fillStyle=gr;g.fillRect(0,0,400,400);
+ g.fillStyle='rgba(90,40,10,.35)';for(let y=120;y<360;y+=46)g.fillRect(0,y,400,16);
+ g.fillStyle='#7a2c12';g.beginPath();g.arc(150,250,30,0,7);g.fill();g.restore();
+ g.fillStyle='#6c9bff';g.beginPath();g.arc(335,70,42,0,7);g.fill();load(c)}
+$('demo').onclick=demo;
+function tex(f){if(!f)return;const u=URL.createObjectURL(f),i=new Image();
+ i.onload=()=>{if(mat.map)mat.map.dispose();const t=new THREE.Texture(i);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=4;t.needsUpdate=true;mat.map=t;apply();URL.revokeObjectURL(u);say('текстура наложена')};i.src=u}
+$('tf').onchange=e=>tex(e.target.files[0]);
+$('tx').onclick=()=>{if(mat.map){mat.map.dispose();mat.map=null}apply()};
+let stream=null,q2=0;
+function camClose(){if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;$('cam').style.display='none'}
+$('camb').onclick=async()=>{
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('fc').click();return}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});$('vid').srcObject=stream;$('cam').style.display='flex'}
+ catch(e){say('камера в этом окне заблокирована: открываю системную съёмку или выбор фото');$('fc').click()}};
+$('x').onclick=camClose;
+$('shot').onclick=()=>{const v=$('vid');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);camClose();load(c);say('фон не вырезался? подвигай «порог фона»')};
+$('fc').onchange=e=>file(e.target.files[0]);
+$('t').oninput=()=>{cancelAnimationFrame(q2);q2=requestAnimationFrame(()=>lastImg&&load(lastImg))};
+$('save').onclick=()=>{
+ renderer.render(scene,cam);const f=$('fmt').value,cv=renderer.domElement;let url;
+ if(f==='png')url=cv.toDataURL('image/png');else{const t=document.createElement('canvas');t.width=cv.width;t.height=cv.height;const g=t.getContext('2d');if(f==='jpg'){g.fillStyle='#fff';g.fillRect(0,0,t.width,t.height)}g.drawImage(cv,0,0);url=t.toDataURL(f==='jpg'?'image/jpeg':'image/webp',.92)}
+ const l=document.createElement('a');l.href=url;l.download='grani.'+f;document.body.appendChild(l);l.click();l.remove();say('сохранено в загрузки')};
+new ResizeObserver(()=>{const r=stage.getBoundingClientRect();if(r.width&&r.height){renderer.setSize(r.width,r.height,false);cam.aspect=r.width/r.height;cam.updateProjectionMatrix()}}).observe(stage);
+const clock=new THREE.Clock();
+(function tick(){
+ requestAnimationFrame(tick);
+ const sp=$('s').value/100,t=clock.getElapsedTime()*(.3+sp*2),a=$('a').value;
+ pivot.rotation.set(0,0,0);pivot.scale.set(1,1,1);pivot.position.set(0,0,0);
+ if(a==='breathe'){const k=Math.sin(t*2)*.05;pivot.scale.set(1+k*.5,1+k,1+k*.5)}
+ else if(a==='sway'){pivot.rotation.z=Math.sin(t*2)*.12;pivot.rotation.y=Math.sin(t)*.4}
+ else if(a==='bounce'){const u=Math.abs(Math.sin(t*2.2));pivot.position.y=u*.6-.3;pivot.scale.set(1+(1-u)*.12,1-(1-u)*.18,1+(1-u)*.12)}
+ else if(a==='spin')pivot.rotation.y=t*1.2;
+ ctl.update();renderer.render(scene,cam)})();
+apply();demo();
+</script>
+</body>
+</html>
